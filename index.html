@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="粒子の衝突から、濃度と反応速度の関係を理解する高校化学の学習アプリ">
+  <meta name="description" content="分子の衝突から、濃度と反応速度の関係を理解する高校化学の学習アプリ">
   <title>反応速度の概念 | 高校化学</title>
   <style>
     :root {
       --bg: #f6f8fa; --card: #ffffff; --ink: #1f2d3a; --sub: #54636f; --line: #d5dde4;
-      --main: #1f5fbf; --main-dark: #174a96; --answer: #e9f4f1; --answer-ink: #0b5a50;
+      --main: #1f5fbf; --main-dark: #174a96;
     }
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -18,8 +18,7 @@
       font-family: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
     }
     .unit { color: var(--main); font-size: .85rem; font-weight: 700; }
-    h1 { font-size: clamp(1.3rem, 5vw, 1.8rem); line-height: 1.4; text-wrap: balance; word-break: auto-phrase; }
-    .lead { margin: 6px 0 14px; color: var(--sub); word-break: auto-phrase; }
+    h1 { font-size: clamp(1.3rem, 5vw, 1.8rem); line-height: 1.4; margin-bottom: 10px; }
     canvas { display: block; width: 100%; }
     button {
       min-height: 48px; padding: 10px 20px; border: 0; border-radius: 10px;
@@ -28,16 +27,24 @@
     button:hover { background: var(--main-dark); }
     button:disabled { background: #dfe5ea; color: #54636f; cursor: default; }
     button:focus-visible, a:focus-visible { outline: 3px solid #f0a63a; outline-offset: 2px; }
-    .go { display: block; width: 100%; margin: 14px 0 10px; font-size: 1.1rem; }
-    .say { min-height: 3.3em; word-break: auto-phrase; }
-    .point { margin: 8px 0 12px; padding: 14px 16px; border-radius: 12px; background: #e9edf1; color: var(--sub); }
-    .point.open { background: var(--answer); color: var(--answer-ink); }
-    .point h2 { font-size: .85rem; }
-    .point p { word-break: auto-phrase; }
-    .point .key { font-size: 1.12rem; font-weight: 700; line-height: 1.6; }
-    .point:not(.open) .hide, .point.open .wait { display: none; }
-    .note, footer { color: var(--sub); font-size: .82rem; }
-    footer { margin-top: 14px; }
+    .ctrl { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin: 12px 0; }
+    .ctrl button { font-size: 1.1rem; }
+    .ctrl .sub { background: #fff; color: var(--main); box-shadow: inset 0 0 0 2px var(--main); }
+    .ctrl .sub:hover { background: #e6ecf2; }
+
+    /* 黒板（まとめ）。観察が終わると .open が付いて、答えが出る */
+    .board {
+      display: grid; place-content: center; min-height: 112px; padding: 12px 14px;
+      border: 5px solid #b08a5b; border-radius: 6px; background: #23523f; color: #fff;
+      text-align: center; font-size: clamp(1.1rem, 4.6vw, 1.4rem); font-weight: 700; line-height: 1.7;
+    }
+    .board b { color: #ffe27a; }
+    .board:not(.open) .hide, .board.open .wait { display: none; }
+    .board .wait { font-size: 2rem; opacity: .6; }
+    .key { margin-top: 8px; text-align: center; font-weight: 700; }
+    .key span { white-space: nowrap; }
+    .key .hot { margin-right: 1em; color: #a85a00; }
+    footer { margin-top: 12px; font-size: .82rem; }
     footer a { color: var(--main); }
 
     /* 化学式は Arial、数値と単位は Times New Roman（教科書の組み方） */
@@ -48,49 +55,42 @@
     sup { top: -.51em; }
     sub { bottom: -.21em; }
 
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .box { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
-    .box h2 { font-size: 1rem; line-height: 1.4; }
-    .box canvas { margin: 8px 0; border: 2px solid #8796a3; border-radius: 6px; }
-    .count { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; text-align: left; }
-    .count .num { font-size: 1.35rem; }
-    .count.main { font-weight: 700; }
-    .count.main .num { color: #7a3fa0; font-size: 1.7rem; }
-    .blue { color: #1f5fbf; } .red { color: #c2401c; }
+    .eq { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 1.25rem; font-weight: 700; }
+    .pair { display: grid; gap: 10px; }
+    .box { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .box canvas { border: 2px solid #8796a3; border-radius: 6px; background: #eef3f7; }
+    .count { display: flex; align-items: baseline; gap: 14px; font-weight: 700; }
+    .count h2 { flex: 1; font-size: 1.05rem; }
+    .count .num { display: inline-block; min-width: 1.1em; margin-left: .25em; font-size: 1.5rem; text-align: right; }
+    .made { color: #a85a00; }
+    @media (min-width: 700px) { body { max-width: 760px; } .pair { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
 <body>
   <header>
-    <p class="unit">化学　反応速度</p>
-    <h1>濃いと反応が速いのは、なぜ？</h1>
-    <p class="lead"><b class="blue">青</b>と<b class="red">赤</b>がくっつく反応です。青の数は同じで、赤の濃度だけを変えて、<span class="nw"><span class="num">10</span> 秒間</span>くらべます。</p>
+    <p class="unit">反応速度</p>
+    <h1>濃いと速い。なぜ？</h1>
   </header>
   <main>
+    <p class="eq"><span class="chem">H<sub>2</sub> + I<sub>2</sub> ⟶ 2HI</span><span><span class="num" id="time">0</span> 秒</span></p>
     <div class="pair">
       <section class="box">
-        <h2>赤がうすい</h2>
-        <canvas id="cv0" role="img" aria-label="青い粒子16個と、赤い粒子16個が入った箱"></canvas>
-        <p class="count">青と赤の衝突<span><span class="num" id="hit0">0</span> 回</span></p>
-        <p class="count main">反応した数<span><span class="num" id="made0">0</span> 個</span></p>
+        <div class="count"><h2><span class="chem">I<sub>2</sub></span> うすい</h2><p>衝突<span class="num" id="hit0">0</span></p><p class="made">反応<span class="num" id="made0">0</span></p></div>
+        <canvas id="cv0" role="img" aria-label="水素分子5個とヨウ素分子3個が入った箱"></canvas>
       </section>
       <section class="box">
-        <h2>赤が濃い（<span class="num">4</span> 倍）</h2>
-        <canvas id="cv1" role="img" aria-label="青い粒子16個と、赤い粒子64個が入った箱"></canvas>
-        <p class="count">青と赤の衝突<span><span class="num" id="hit1">0</span> 回</span></p>
-        <p class="count main">反応した数<span><span class="num" id="made1">0</span> 個</span></p>
+        <div class="count"><h2><span class="chem">I<sub>2</sub></span> 濃い</h2><p>衝突<span class="num" id="hit1">0</span></p><p class="made">反応<span class="num" id="made1">0</span></p></div>
+        <canvas id="cv1" role="img" aria-label="水素分子5個とヨウ素分子12個が入った箱"></canvas>
       </section>
     </div>
-    <button class="go" id="go">スタート</button>
-    <p class="say" id="say" aria-live="polite">反応した数は、どちらが多くなるでしょう。</p>
-    <section class="point" id="point">
-      <h2>わかったこと</h2>
-      <p class="wait">スタートを押して、確かめよう。</p>
-      <p class="key hide">反応は、粒子どうしが衝突して起こる。濃いほど衝突の回数が多いので、反応が速い。</p>
-      <p class="hide">同じ時間に反応する量が多いほど、「反応速度が大きい」といいます。</p>
+    <p class="key"><span class="hot">強い衝突 → 反応</span> <span>弱い衝突 → はね返る</span></p>
+    <div class="ctrl"><button id="go"></button><button id="again" class="sub">最初から</button></div>
+    <section class="board" id="board" aria-live="polite">
+      <p class="wait">？</p>
+      <p class="hide">濃い → <b>衝突が多い</b> → 速い</p>
     </section>
-    <p class="note">衝突しても、勢いが足りないと反応しません。温度は、どちらの箱も同じです。</p>
   </main>
-  <footer><a href="https://k2ka3711.github.io/chem_apps/">化学 学習アプリポータル</a></footer>
+  <footer><a href="https://k2ka3711.github.io/chem_apps/">アプリ一覧</a></footer>
 
   <script>
     /* ---------- 共通の部品 ---------- */
@@ -164,108 +164,187 @@
     }
 
     // くり返し計算して描く。step(dt) が false を返したら止まる
+    const H_STEP = 1 / 60;
     let playId = 0;
-    function play(step) {
-      const id = ++playId, H = 1 / 120;
+    function play(step, onEnd) {
+      const id = ++playId;
       let last = performance.now(), rest = 0;
       requestAnimationFrame(function frame(now) {
         if (id !== playId) return;
         rest += Math.min(0.1, (now - last) / 1000); last = now;
         let go = true;
-        while (go && rest >= H) { go = step(H) !== false; rest -= H; }
+        while (go && rest >= H_STEP) { go = step(H_STEP) !== false; rest -= H_STEP; }
         draw();
-        if (go) requestAnimationFrame(frame);
+        if (go) requestAnimationFrame(frame); else if (onEnd) onEnd();
       });
+    }
+
+    // スタート・一時停止・最初から のボタン
+    function setupControls(startText, reset, step) {
+      const go = $("go"); let state;
+      const set = (s) => { state = s; go.textContent = { ready: startText, run: "一時停止", pause: "つづける", end: "もう一度" }[s]; };
+      const first = () => { playId++; reset(); $("board").classList.remove("open"); set("ready"); draw(); };
+      go.onclick = () => {
+        if (state === "run") { playId++; set("pause"); return; }
+        if (state === "end") first();
+        set("run"); play(step, () => set("end"));
+      };
+      $("again").onclick = first;
+      first();
     }
 
     /* ---------- 設定（ここを変えると条件が変わる） ---------- */
-    const W = 200, H = 180;          // 箱の大きさ
-    const BLUE = 16, RED = [16, 64]; // 青の数、赤の数（うすい箱、濃い箱）
-    const TIME = 10;                 // 実験する時間（秒）
-    const SPEED = 42;                // 粒子の速さの目安
-    const NEED = 90;                 // 反応に必要な、近づく速さ
-    const R = 4.5;                   // 粒子の半径
-    const C_BLUE = "#1f5fbf", C_RED = "#e4572e", C_MADE = "#7a3fa0";
+    const W = 330, H = 150;                          // 箱の大きさ
+    const START = [{ H2: 5, I2: 3 }, { H2: 5, I2: 12 }];  // 分子の数（うすい箱、濃い箱）
+    const TIME = 20;                                 // 実験する時間（秒）
+    const SPEED = 45;                                // 分子の速さの目安（温度にあたる）
+    const NEED = { forward: 1.6 };                   // 反応に必要な衝突の勢い
+    const BOX = { l: 0, t: 0, r: W, b: H };
 
+    /* ---------- 分子と反応：H₂ + I₂ ⇄ 2HI ---------- */
+    // r は衝突を調べる半径。at は中心から見た原子の位置（分子の向きに沿った距離）
+    const MOL = {
+      H2: { m: 1, r: 8.5, at: [["H", -4.8], ["H", 4.8]] },
+      I2: { m: 4, r: 13.5, at: [["I", -7], ["I", 7]] },
+      HI: { m: 2.5, r: 11, at: [["I", -4], ["H", 8.5]] },
+    };
+    const ATOM = { H: { r: 6.2, color: "#ffffff", ink: "#1f2d3a" }, I: { r: 9.2, color: "#7a3fa0", ink: "#ffffff" } };
+    const GLOW = { forward: "#e8820c", reverse: "#0f8a7e" };
+    const JOIN = 0.8;    // 合体してから離れるまでの時間（秒）
+
+    const molecule = (kind, x, y, more) => body(x, y, MOL[kind].r, MOL[kind].m, SPEED, { kind, ...more });
+    const atoms = (p) => MOL[p.kind].at.map(([el, d]) => ({ el, x: p.x + d * Math.cos(p.ang), y: p.y + d * Math.sin(p.ang) }));
+
+    // 分子を、重ならないようにばらばらに置く。kinds は { H2: 個数, I2: 個数 }
+    function scatter(kinds, w, h) {
+      const nx = Math.floor(w / 34), ny = Math.floor(h / 34), spots = [], list = [];
+      for (let i = 0; i < nx * ny; i++) spots.push([(i % nx + 0.5) * w / nx, (Math.floor(i / nx) + 0.5) * h / ny]);
+      for (const kind in kinds) for (let n = 0; n < kinds[kind]; n++) {
+        const [x, y] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+        list.push(molecule(kind, x, y));
+      }
+      return { list, marks: [], time: 0, hits: 0, count: { forward: 0, reverse: 0 } };
+    }
+
+    // a と b が、近づく速さ v で衝突した。反応したら true を返す。
+    // need は反応に必要な衝突の勢い（活性化エネルギー。分子の平均の運動エネルギーを 1 とする）
+    function collide(world, a, b, v, need) {
+      const pair = [a.kind, b.kind].sort().join();
+      const way = pair === "H2,I2" ? "forward" : pair === "HI,HI" ? "reverse" : "";
+      if (!need[way]) return false;                       // 反応しない組み合わせ
+      world.hits++;
+      const M = a.m + b.m, mu = a.m * b.m / M, mean = SPEED ** 2 / 2;
+      if (mu * v * v / 2 < need[way] * mean) {            // 勢いが足りない：はね返る
+        world.marks.push({ x: (a.x * b.r + b.x * a.r) / (a.r + b.r), y: (a.y * b.r + b.y * a.r) / (a.r + b.r), t: 0 });
+        return false;
+      }
+      // 勢いが足りた：合体する。重心の動きと、エネルギーは変わらない
+      const x = (a.m * a.x + b.m * b.x) / M, y = (a.m * a.y + b.m * b.y) / M;
+      const from = [...atoms(a), ...atoms(b)].map((q, i) => ({ el: q.el, x: q.x - x, y: q.y - y, of: i < 2 ? -1 : 1 }));
+      const H = from.filter((q) => q.el === "H"), I = from.filter((q) => q.el === "I");
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      let n = [(b.x - a.x) / d, (b.y - a.y) / d], s = [-n[1], n[0]];   // n は H から I への向き、s は横の向き
+      if (way === "forward") {
+        if (a.kind === "I2") n = [-n[0], -n[1]];
+        for (const [p, q] of [H, I]) { p.side = (p.x - q.x) * s[0] + (p.y - q.y) * s[1] >= 0 ? 1 : -1; q.side = -p.side; }
+      } else {
+        [n, s] = [s, n];
+        if ((I[0].x + I[1].x - H[0].x - H[1].x) * n[0] + (I[0].y + I[1].y - H[0].y - H[1].y) * n[1] < 0) n = [-n[0], -n[1]];
+        for (const q of from) q.side = q.of;
+      }
+      const put = (u, v) => ({ x: u * n[0] + v * s[0], y: u * n[1] + v * s[1] });   // n の向きに u、s の向きに v
+      const FAR = MOL.H2.r + MOL.I2.r, along = { I: -MOL.HI.at[0][1], H: -MOL.HI.at[1][1] };
+      for (const q of from) {
+        const h = q.el === "H";
+        q.mid = put(along[q.el], q.side * ATOM[q.el].r);                       // 4つの原子が並んだ形
+        q.end = way === "forward" ? put(along[q.el], q.side * MOL.HI.r)           // HI 2つに離れる
+          : put(h ? -FAR * 0.8 : FAR * 0.2, q.side * MOL[q.el + "2"].at[1][1]);      // H₂ と I₂ に離れる
+      }
+      const energy = mu * ((a.vx - b.vx) ** 2 + (a.vy - b.vy) ** 2) / 2 + ((need.reverse || 0) - need.forward) * mean * (way === "forward" ? 1 : -1);
+      a.gone = b.gone = true;
+      world.born.push({ kind: "join", way, x, y, vx: (a.m * a.vx + b.m * b.vx) / M, vy: (a.m * a.vy + b.m * b.vy) / M,
+        r: 19, m: M, ang: 0, spin: 0, t: 0, atoms: from, n, s, energy });
+      world.count[way]++;
+      return true;
+    }
+
+    // 合体した分子を、新しい2つの分子に分ける
+    function separate(world, p) {
+      const { n, s } = p, back = Math.atan2(-n[1], -n[0]);
+      const [A, B, axis, da, db] = p.way === "forward"
+        ? ["HI", "HI", s, -MOL.HI.r, MOL.HI.r] : ["H2", "I2", n, -(MOL.H2.r + MOL.I2.r) * 0.8, (MOL.H2.r + MOL.I2.r) * 0.2];
+      const ma = MOL[A].m, mb = MOL[B].m, v = Math.sqrt(2 * Math.max(0, p.energy) * (ma + mb) / (ma * mb));
+      const make = (kind, d, dv, spin) => ({ kind, x: p.x + axis[0] * d, y: p.y + axis[1] * d, vx: p.vx + axis[0] * dv, vy: p.vy + axis[1] * dv,
+        r: MOL[kind].r, m: MOL[kind].m, ang: kind === "HI" ? back : Math.atan2(s[1], s[0]), spin });
+      p.gone = true;
+      world.born.push(make(A, da, -v * mb / (ma + mb), 0.8), make(B, db, v * ma / (ma + mb), -0.8));
+    }
+
+    function stepWorld(world, box, dt, need) {
+      world.time += dt; world.born = [];
+      move(world.list, box, dt, SPEED, (a, b, v) => collide(world, a, b, v, need));
+      for (const p of world.list) if (p.kind === "join" && (p.t += dt) > JOIN) separate(world, p);
+      world.list = world.list.filter((p) => !p.gone).concat(world.born);
+      for (const m of world.marks) m.t += dt;
+      world.marks = world.marks.filter((m) => m.t < 0.5);
+    }
+
+    function drawWorld(ctx, world, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      const atom = (q) => {
+        const { r, color, ink } = ATOM[q.el];
+        ball(ctx, q.x, q.y, r, color);
+        ctx.strokeStyle = "#3a4651"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "bold " + r * 1.35 + "px Arial, 'Liberation Sans', sans-serif";
+        ctx.fillText(q.el, q.x, q.y + 0.5);
+      };
+      for (const p of world.list) if (p.kind !== "join") atoms(p).forEach(atom);
+      for (const p of world.list) if (p.kind === "join") {
+        const k = p.t / JOIN, mix = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
+        ctx.globalAlpha = 0.45; ball(ctx, p.x, p.y, 25, GLOW[p.way]); ctx.globalAlpha = 1;
+        for (const q of p.atoms) {
+          const at = (c) => p[c] + (k < 0.6 ? mix(q[c], q.mid[c], k / 0.3) : mix(q.mid[c], q.end[c], (k - 0.6) / 0.4));
+          atom({ el: q.el, x: at("x"), y: at("y") });
+        }
+      }
+      for (const m of world.marks) ring(ctx, m.x, m.y, 2, "#54636f", m.t, 0.5);
+    }
+
+    /* ---------- 実験 ---------- */
     const ctx = [setupCanvas("cv0", W, H), setupCanvas("cv1", W, H)];
-    let boxes, time;
+    let worlds;
+
+    // 分子が少ないと、偶然に差が出ない回がある。先に最後まで計算し、代表的な回だけを使う
+    function typical(start) {
+      const [thin, thick] = structuredClone(start);
+      for (let t = 0; t < TIME; t += H_STEP) for (const w of [thin, thick]) stepWorld(w, BOX, H_STEP, NEED);
+      return thin.count.forward >= 1 && thick.count.forward - thin.count.forward >= 2 && thick.hits > 1.5 * thin.hits;
+    }
 
     function reset() {
-      time = 0;
-      boxes = RED.map((red) => {
-        const list = [];
-        // 重ならないように、ます目に1つずつ置く
-        const spots = [];
-        for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) spots.push([10 + i * 20, 10 + j * 20]);
-        for (let n = 0; n < BLUE + red; n++) {
-          const [x, y] = spots.splice(Math.floor(rand(0, spots.length)), 1)[0];
-          list.push(body(x + rand(-4, 4), y + rand(-4, 4), R, 1, SPEED, { kind: n < BLUE ? "blue" : "red" }));
-        }
-        return { list, hits: 0, made: 0, marks: [] };
-      });
+      let tries = 0;
+      do worlds = START.map((kinds) => scatter(kinds, W, H)); while (!typical(worlds) && ++tries < 60);
     }
 
     function step(dt) {
-      time += dt;
-      for (const box of boxes) {
-        const born = [];
-        move(box.list, { l: 0, t: 0, r: W, b: H }, dt, SPEED, (a, b, v) => {
-          if (!(a.kind === "blue" && b.kind === "red" || a.kind === "red" && b.kind === "blue")) return false;
-          box.hits++;
-          const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-          if (v < NEED) { box.marks.push({ x, y, t: 0, ok: false }); return false; }
-          // 十分な勢いで衝突した：くっついて1つの粒子になる
-          box.made++; a.gone = b.gone = true;
-          const blue = a.kind === "blue" ? a : b, red = blue === a ? b : a;
-          born.push({ kind: "made", x, y, r: R * 1.7, m: 2, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2,
-            ang: Math.atan2(red.y - blue.y, red.x - blue.x), spin: rand(-2, 2) });
-          box.marks.push({ x, y, t: 0, ok: true });
-          return true;
-        });
-        box.list = box.list.filter((p) => !p.gone).concat(born);
-        for (const m of box.marks) m.t += dt;
-        box.marks = box.marks.filter((m) => m.t < (m.ok ? 0.8 : 0.25));
-      }
-      if (time >= TIME) { finish(); return false; }
+      for (const w of worlds) stepWorld(w, BOX, dt, NEED);
+      if (worlds[0].time < TIME) return;
+      $("board").classList.add("open");
+      return false;
     }
 
     function draw() {
-      if (!boxes) return;
-      boxes.forEach((box, i) => {
-        const c = ctx[i];
-        c.clearRect(0, 0, W, H);
-        for (const p of box.list) {
-          if (p.kind !== "made") { ball(c, p.x, p.y, R, p.kind === "blue" ? C_BLUE : C_RED); continue; }
-          const dx = Math.cos(p.ang) * R * 0.85, dy = Math.sin(p.ang) * R * 0.85;
-          ball(c, p.x, p.y, R * 2.3, C_MADE); ball(c, p.x, p.y, R * 1.95, "#fff");
-          ball(c, p.x - dx, p.y - dy, R, C_BLUE); ball(c, p.x + dx, p.y + dy, R, C_RED);
-        }
-        for (const m of box.marks) {
-          if (m.ok) ring(c, m.x, m.y, 9, C_MADE, m.t, 0.8); else ring(c, m.x, m.y, 0, "#8796a3", m.t, 0.5);
-        }
-        $("hit" + i).textContent = box.hits;
-        $("made" + i).textContent = box.made;
+      if (!worlds) return;
+      worlds.forEach((w, i) => {
+        drawWorld(ctx[i], w, W, H);
+        $("hit" + i).textContent = w.hits;
+        $("made" + i).textContent = w.count.forward;
       });
-      if (time > 0 && time < TIME) $("go").textContent = "あと " + Math.ceil(TIME - time) + " 秒";
+      $("time").textContent = Math.floor(worlds[0].time + 0.01);
     }
 
-    function finish() {
-      for (const box of boxes) box.marks = [];
-      const [a, b] = boxes.map((box) => box.made);
-      $("say").innerHTML = '<span class="num">10</span> 秒間に反応した数は、うすい箱が <span class="num">' + a +
-        '</span> 個、濃い箱が <span class="num">' + b + '</span> 個でした。' +
-        (b > a ? "衝突の回数もくらべてみよう。" : "今回は、偶然に差が出ませんでした。もう一度ためそう。");
-      if (b > a) $("point").classList.add("open");
-      $("go").disabled = false; $("go").textContent = "もう一度";
-    }
-
-    $("go").onclick = () => {
-      reset();
-      $("go").disabled = true;
-      $("say").textContent = "青と赤が勢いよく衝突すると、くっつきます（反応）。";
-      play(step);
-    };
-    reset();
+    setupControls("スタート", reset, step);
   </script>
 </body>
 </html>
