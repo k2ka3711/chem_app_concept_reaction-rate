@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="粒子の衝突から、濃度と反応速度の関係を理解する高校化学の学習アプリ">
+  <title>反応速度の概念 | 高校化学</title>
+  <style>
+    :root {
+      --bg: #f6f8fa; --card: #ffffff; --ink: #1f2d3a; --sub: #54636f; --line: #d5dde4;
+      --main: #1f5fbf; --main-dark: #174a96; --answer: #e9f4f1; --answer-ink: #0b5a50;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      max-width: clamp(340px, 84vh, 720px);   /* 図とボタンが1画面に入る幅 */
+      margin: 0 auto; padding: 12px 14px 32px;
+      background: var(--bg); color: var(--ink); line-height: 1.65;
+      font-family: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+    }
+    .unit { color: var(--main); font-size: .85rem; font-weight: 700; }
+    h1 { font-size: clamp(1.3rem, 5vw, 1.8rem); line-height: 1.4; text-wrap: balance; word-break: auto-phrase; }
+    .lead { margin: 6px 0 14px; color: var(--sub); word-break: auto-phrase; }
+    canvas { display: block; width: 100%; }
+    button {
+      min-height: 48px; padding: 10px 20px; border: 0; border-radius: 10px;
+      background: var(--main); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    button:hover { background: var(--main-dark); }
+    button:disabled { background: #dfe5ea; color: #54636f; cursor: default; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #f0a63a; outline-offset: 2px; }
+    .go { display: block; width: 100%; margin: 14px 0 10px; font-size: 1.1rem; }
+    .say { min-height: 3.3em; word-break: auto-phrase; }
+    .point { margin: 8px 0 12px; padding: 14px 16px; border-radius: 12px; background: #e9edf1; color: var(--sub); }
+    .point.open { background: var(--answer); color: var(--answer-ink); }
+    .point h2 { font-size: .85rem; }
+    .point p { word-break: auto-phrase; }
+    .point .key { font-size: 1.12rem; font-weight: 700; line-height: 1.6; }
+    .point:not(.open) .hide, .point.open .wait { display: none; }
+    .note, footer { color: var(--sub); font-size: .82rem; }
+    footer { margin-top: 14px; }
+    footer a { color: var(--main); }
+
+    /* 化学式は Arial、数値と単位は Times New Roman（教科書の組み方） */
+    .chem { font-family: Arial, "Liberation Sans", sans-serif; white-space: nowrap; }
+    .num { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 1.08em; line-height: 1; white-space: nowrap; }
+    .nw { white-space: nowrap; }
+    sup, sub { position: relative; font-size: 70%; line-height: 0; vertical-align: baseline; }
+    sup { top: -.51em; }
+    sub { bottom: -.21em; }
+
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .box { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
+    .box h2 { font-size: 1rem; line-height: 1.4; }
+    .box canvas { margin: 8px 0; border: 2px solid #8796a3; border-radius: 6px; }
+    .count { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; text-align: left; }
+    .count .num { font-size: 1.35rem; }
+    .count.main { font-weight: 700; }
+    .count.main .num { color: #7a3fa0; font-size: 1.7rem; }
+    .blue { color: #1f5fbf; } .red { color: #c2401c; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="unit">化学　反応速度</p>
+    <h1>濃いと反応が速いのは、なぜ？</h1>
+    <p class="lead"><b class="blue">青</b>と<b class="red">赤</b>がくっつく反応です。青の数は同じで、赤の濃度だけを変えて、<span class="nw"><span class="num">10</span> 秒間</span>くらべます。</p>
+  </header>
+  <main>
+    <div class="pair">
+      <section class="box">
+        <h2>赤がうすい</h2>
+        <canvas id="cv0" role="img" aria-label="青い粒子16個と、赤い粒子16個が入った箱"></canvas>
+        <p class="count">青と赤の衝突<span><span class="num" id="hit0">0</span> 回</span></p>
+        <p class="count main">反応した数<span><span class="num" id="made0">0</span> 個</span></p>
+      </section>
+      <section class="box">
+        <h2>赤が濃い（<span class="num">4</span> 倍）</h2>
+        <canvas id="cv1" role="img" aria-label="青い粒子16個と、赤い粒子64個が入った箱"></canvas>
+        <p class="count">青と赤の衝突<span><span class="num" id="hit1">0</span> 回</span></p>
+        <p class="count main">反応した数<span><span class="num" id="made1">0</span> 個</span></p>
+      </section>
+    </div>
+    <button class="go" id="go">スタート</button>
+    <p class="say" id="say" aria-live="polite">反応した数は、どちらが多くなるでしょう。</p>
+    <section class="point" id="point">
+      <h2>わかったこと</h2>
+      <p class="wait">スタートを押して、確かめよう。</p>
+      <p class="key hide">反応は、粒子どうしが衝突して起こる。濃いほど衝突の回数が多いので、反応が速い。</p>
+      <p class="hide">同じ時間に反応する量が多いほど、「反応速度が大きい」といいます。</p>
+    </section>
+    <p class="note">衝突しても、勢いが足りないと反応しません。温度は、どちらの箱も同じです。</p>
+  </main>
+  <footer><a href="https://k2ka3711.github.io/chem_apps/">化学 学習アプリポータル</a></footer>
+
+  <script>
+    /* ---------- 共通の部品 ---------- */
+    const $ = (id) => document.getElementById(id);
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // キャンバスを用意する。w と h は、描くときに使う座標の大きさ
+    function setupCanvas(id, w, h) {
+      const cv = $(id), ctx = cv.getContext("2d");
+      cv.style.aspectRatio = w + " / " + h;
+      new ResizeObserver(() => {
+        cv.width = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
+        cv.height = Math.round(cv.width * h / w);
+        ctx.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+        draw();
+      }).observe(cv);
+      return ctx;
+    }
+
+    // 粒子を1つ作る（r は半径、m は質量、speed は速さの目安）
+    function body(x, y, r, m, speed, more) {
+      const dir = rand(0, Math.PI * 2), v = speed * rand(0.5, 1.4) / Math.sqrt(m);
+      return { x, y, r, m, vx: v * Math.cos(dir), vy: v * Math.sin(dir), ang: rand(0, 6.28), spin: rand(-1, 1), ...more };
+    }
+
+    // 粒子を dt 秒だけ動かす。壁と粒子どうしではね返る。
+    // onHit が true を返した組は、はね返さない（反応してくっついたとき）
+    function move(list, box, dt, speed, onHit) {
+      let energy = 0;
+      for (const p of list) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.spin * dt;
+        if (p.x < box.l + p.r) { p.x = box.l + p.r; p.vx = Math.abs(p.vx); }
+        if (p.x > box.r - p.r) { p.x = box.r - p.r; p.vx = -Math.abs(p.vx); }
+        if (p.y < box.t + p.r) { p.y = box.t + p.r; p.vy = Math.abs(p.vy); }
+        if (p.y > box.b - p.r) { p.y = box.b - p.r; p.vy = -Math.abs(p.vy); }
+        energy += p.m * (p.vx ** 2 + p.vy ** 2);
+      }
+      // 温度を一定に保つ（平均の運動エネルギーを目安に近づける）
+      const fix = 1 + 0.5 * dt * (speed ** 2 * list.length / (energy || 1) - 1);
+      for (const p of list) { p.vx *= fix; p.vy *= fix; }
+
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r;
+        const d2 = dx * dx + dy * dy;
+        if (a.gone || b.gone || d2 >= min * min || d2 === 0) continue;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+        const v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;   // 近づく速さ
+        if (v > 0) {
+          if (onHit && onHit(a, b, v)) continue;
+          const k = 2 * v / (a.m + b.m);
+          a.vx -= k * b.m * nx; a.vy -= k * b.m * ny;
+          b.vx += k * a.m * nx; b.vy += k * a.m * ny;
+        }
+        const push = (min - d) / (a.m + b.m);
+        a.x -= push * b.m * nx; a.y -= push * b.m * ny;
+        b.x += push * a.m * nx; b.y += push * a.m * ny;
+      }
+    }
+
+    function ball(ctx, x, y, r, color) {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+
+    // 反応した場所に広がる輪。t は反応してからの時間（秒）
+    function ring(ctx, x, y, r, color, t, life) {
+      ctx.globalAlpha = Math.max(0, 1 - t / life);
+      ctx.beginPath(); ctx.arc(x, y, r + 10 * t / life, 0, Math.PI * 2);
+      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // くり返し計算して描く。step(dt) が false を返したら止まる
+    let playId = 0;
+    function play(step) {
+      const id = ++playId, H = 1 / 120;
+      let last = performance.now(), rest = 0;
+      requestAnimationFrame(function frame(now) {
+        if (id !== playId) return;
+        rest += Math.min(0.1, (now - last) / 1000); last = now;
+        let go = true;
+        while (go && rest >= H) { go = step(H) !== false; rest -= H; }
+        draw();
+        if (go) requestAnimationFrame(frame);
+      });
+    }
+
+    /* ---------- 設定（ここを変えると条件が変わる） ---------- */
+    const W = 200, H = 180;          // 箱の大きさ
+    const BLUE = 16, RED = [16, 64]; // 青の数、赤の数（うすい箱、濃い箱）
+    const TIME = 10;                 // 実験する時間（秒）
+    const SPEED = 42;                // 粒子の速さの目安
+    const NEED = 90;                 // 反応に必要な、近づく速さ
+    const R = 4.5;                   // 粒子の半径
+    const C_BLUE = "#1f5fbf", C_RED = "#e4572e", C_MADE = "#7a3fa0";
+
+    const ctx = [setupCanvas("cv0", W, H), setupCanvas("cv1", W, H)];
+    let boxes, time;
+
+    function reset() {
+      time = 0;
+      boxes = RED.map((red) => {
+        const list = [];
+        // 重ならないように、ます目に1つずつ置く
+        const spots = [];
+        for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) spots.push([10 + i * 20, 10 + j * 20]);
+        for (let n = 0; n < BLUE + red; n++) {
+          const [x, y] = spots.splice(Math.floor(rand(0, spots.length)), 1)[0];
+          list.push(body(x + rand(-4, 4), y + rand(-4, 4), R, 1, SPEED, { kind: n < BLUE ? "blue" : "red" }));
+        }
+        return { list, hits: 0, made: 0, marks: [] };
+      });
+    }
+
+    function step(dt) {
+      time += dt;
+      for (const box of boxes) {
+        const born = [];
+        move(box.list, { l: 0, t: 0, r: W, b: H }, dt, SPEED, (a, b, v) => {
+          if (!(a.kind === "blue" && b.kind === "red" || a.kind === "red" && b.kind === "blue")) return false;
+          box.hits++;
+          const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+          if (v < NEED) { box.marks.push({ x, y, t: 0, ok: false }); return false; }
+          // 十分な勢いで衝突した：くっついて1つの粒子になる
+          box.made++; a.gone = b.gone = true;
+          const blue = a.kind === "blue" ? a : b, red = blue === a ? b : a;
+          born.push({ kind: "made", x, y, r: R * 1.7, m: 2, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2,
+            ang: Math.atan2(red.y - blue.y, red.x - blue.x), spin: rand(-2, 2) });
+          box.marks.push({ x, y, t: 0, ok: true });
+          return true;
+        });
+        box.list = box.list.filter((p) => !p.gone).concat(born);
+        for (const m of box.marks) m.t += dt;
+        box.marks = box.marks.filter((m) => m.t < (m.ok ? 0.8 : 0.25));
+      }
+      if (time >= TIME) { finish(); return false; }
+    }
+
+    function draw() {
+      if (!boxes) return;
+      boxes.forEach((box, i) => {
+        const c = ctx[i];
+        c.clearRect(0, 0, W, H);
+        for (const p of box.list) {
+          if (p.kind !== "made") { ball(c, p.x, p.y, R, p.kind === "blue" ? C_BLUE : C_RED); continue; }
+          const dx = Math.cos(p.ang) * R * 0.85, dy = Math.sin(p.ang) * R * 0.85;
+          ball(c, p.x, p.y, R * 2.3, C_MADE); ball(c, p.x, p.y, R * 1.95, "#fff");
+          ball(c, p.x - dx, p.y - dy, R, C_BLUE); ball(c, p.x + dx, p.y + dy, R, C_RED);
+        }
+        for (const m of box.marks) {
+          if (m.ok) ring(c, m.x, m.y, 9, C_MADE, m.t, 0.8); else ring(c, m.x, m.y, 0, "#8796a3", m.t, 0.5);
+        }
+        $("hit" + i).textContent = box.hits;
+        $("made" + i).textContent = box.made;
+      });
+      if (time > 0 && time < TIME) $("go").textContent = "あと " + Math.ceil(TIME - time) + " 秒";
+    }
+
+    function finish() {
+      for (const box of boxes) box.marks = [];
+      const [a, b] = boxes.map((box) => box.made);
+      $("say").innerHTML = '<span class="num">10</span> 秒間に反応した数は、うすい箱が <span class="num">' + a +
+        '</span> 個、濃い箱が <span class="num">' + b + '</span> 個でした。' +
+        (b > a ? "衝突の回数もくらべてみよう。" : "今回は、偶然に差が出ませんでした。もう一度ためそう。");
+      if (b > a) $("point").classList.add("open");
+      $("go").disabled = false; $("go").textContent = "もう一度";
+    }
+
+    $("go").onclick = () => {
+      reset();
+      $("go").disabled = true;
+      $("say").textContent = "青と赤が勢いよく衝突すると、くっつきます（反応）。";
+      play(step);
+    };
+    reset();
+  </script>
+</body>
+</html>
